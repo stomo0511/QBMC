@@ -54,14 +54,14 @@ if __name__ == "__main__":
     )
     
     # Model
-    alpha = 1.0; beta = 1.0
-    model = alpha*(constraint1 + constraint2) + beta*cost
+    alpha = 1.0; beta = 1.0; gamma = 1.0
+    model = alpha*constraint1 + beta*constraint2 + gamma*cost
 
     ###########################################################################
     # Client
     client = FixstarsClient()
     client.token = "AE/EZTrdrefUVEMTO67PvovvQVDNxbQrIkK"
-    client.parameters.timeout = timedelta(milliseconds=1000)  # ディフォルトタイムアウトは 10000 ms
+    # client.parameters.timeout = timedelta(milliseconds=1000)  # ディフォルトタイムアウトは 10000 ms
 
     # Solver
     solve_start_time = time.time()  # ソルバの開始時間
@@ -80,6 +80,10 @@ if __name__ == "__main__":
     print(f"Energy: {energy}")
     print(values)
     
+    for j in range(B):
+        idx = np.where(values[:,j]==1)[0]
+        print(f"Col. {j}: {", ".join(map(str, idx))}")
+
     col_sum = np.sum(values, axis=0)
     print(f"# of nodes in each block: {col_sum}")
     
