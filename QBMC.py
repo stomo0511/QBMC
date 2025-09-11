@@ -29,7 +29,7 @@ if __name__ == "__main__":
     ###########################################################################
     # QUBO formulation
     from amplify import VariableGenerator
-    from amplify import one_hot, less_equal
+    from amplify import one_hot, less_equal, greater_equal
     from amplify import sum as amplify_sum
     from amplify import FixstarsClient, solve
     from datetime import timedelta
@@ -46,6 +46,18 @@ if __name__ == "__main__":
     constraint2 = amplify_sum(
         less_equal(amplify_sum(x[i,b] for i in range(N)), bs) for b in range(B)
     )
+    
+    # マージン
+    margin = 0
+    # 各ブロックのノード数は bs+m 以下である (less_equal制約)
+    constraint21 = amplify_sum(
+        less_equal(amplify_sum(x[i,b] for i in range(N)), bs) for b in range(B)
+    )
+    
+    # 各ブロックのノード数は bs-m 以上である (greater_equal制約)
+    constraint22 = amplify_sum(
+        greater_equal(amplify_sum(x[i,b] for i in range(N)), 1) for b in range(B)
+    )
 
     # コスト関数
     # 同一ブロックに属するノード間のエッジ数を最大化する
@@ -54,8 +66,10 @@ if __name__ == "__main__":
     )
     
     # Model
-    alpha = 1.0; beta = 1.0; gamma = 1.0
-    model = alpha*constraint1 + beta*constraint2 + gamma*cost
+    alpha = 10.0; beta = 10.0; gamma = 1.0
+    # cst2 = constraint2
+    cst2 = constraint21 + constraint22
+    model = alpha*constraint1 + beta*(cst2) + gamma*cost
 
     ###########################################################################
     # Client
@@ -65,8 +79,10 @@ if __name__ == "__main__":
 
     # Solver
     solve_start_time = time.time()  # ソルバの開始時間
-    result = solve(model, client, sort_solution=False, filter_solution=False)
-    solve_end_time = time.time()  # ソルバの開始時間
+    result = solve(model, client)
+    # result = solve(model, client, filter_solution=False)
+    # result = solve(model, client, sort_solution=False, filter_solution=False)
+    solve_end_time = time.time()  # ソルバの終了時間
 
     if len(result) == 0:
         print("No solution found.")
@@ -78,14 +94,27 @@ if __name__ == "__main__":
     values = x.evaluate(result.best.values)
     energy = solution.objective
     print(f"Energy: {energy}")
-    print(values)
-    
-    for j in range(B):
-        idx = np.where(values[:,j]==1)[0]
-        print(f"Col. {j}: {", ".join(map(str, idx))}")
 
-    col_sum = np.sum(values, axis=0)
-    print(f"# of nodes in each block: {col_sum}")
+    from QBMC_Verify import verify_qbmc_constraints
     
-    total_sum = np.sum(col_sum)
-    print(f"Total # of nodes in all blocks: {total_sum}\n")
+    report = verify_qbmc_constraints(values, bs=bs, tol=1e-6)
+    
+    print("shape (N,B)        :", report["shape"])
+    print("binary_ok          :", report["binary_ok"])
+    print("C1_onehot_ok       :", report["C1_onehot_ok"])
+    print("C2_capacity_ok     :", report["C2_capacity_ok"])
+    
+    # もし違反があれば詳細を出力
+    if not report["binary_ok"]:
+        print("binary violations (i,b,val):", report["binary_violations"][:20], " ...")
+
+    if not report["C1_onehot_ok"]:
+        # 各ノード i の行和（= 割当数）。1 からズレている行を列挙
+        print("one-hot violations (i, row_sum):", report["C1_violations"][:20], " ...")
+
+    if not report["C2_capacity_ok"]:
+        # 各ブロック b の列和（= 収容数）。bs を超えたブロックを列挙
+        print("capacity violations (b, load, overflow):", report["C2_violations"][:20], " ...")
+
+    # 便利：各ブロックの実収容数を確認
+    print("block loads:", report["C2_block_loads"])

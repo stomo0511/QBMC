@@ -18,10 +18,10 @@ x = gen.array("Binary", shape=(N, B))
 $$
   \forall i \in \{ 1,\ldots, N \}, \;\; \sum_{b=1}^{B} x_{i,b} = 1
 $$
-- ペナルティ関数
+<!-- - ペナルティ関数
 $$
  \sum_{i=1}^{N} \left( \sum_{b=1}^{B} x_{i,b} -1  \right)^2 = 0
-$$
+$$ -->
 
 - Amplify SDK 記述
 ```
@@ -30,22 +30,26 @@ constraint1 = one_hot(x, axis=1)
 
 - 制約1の最大値 $O(NB^2)$
 
-### 制約2: それぞれのブロックに属するノードの総数は $bs$ 以下である
+### 制約2: それぞれのブロックに属するノードの総数は 1 以上 $bs$ 以下である
 - 制約
 $$
- \forall b \in \{ 1,\ldots, B \} , \;\; \sum_{i=1}^{N} x_{i,b} \leq bs
+ \forall b \in \{ 1,\ldots, B \} , \;\; 1 \leq \sum_{i=1}^{N} x_{i,b} \leq bs
 $$
 ここで、ブロックサイズ $bs=N/B$ である。
 
-- ペナルティ関数
+<!-- - ペナルティ関数
 $$
  \sum_{b=1}^{B} \left( \sum_{i=1}^{N} x_{i,b} \leq bs \right)^2
-$$
+$$ -->
 
 - Amplify SDK 記述
 ```
-constraint2 = amplify_sum(
+constraint21 = amplify_sum(
         less_equal(amplify_sum(x[i,b] for i in range(N)), bs) for b in range(B)
+    )
+
+constraint22 = amplify_sum(
+        greater_equal(amplify_sum(x[i,b] for i in range(N)), 1) for b in range(B)
     )
 ```
 
