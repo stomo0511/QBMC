@@ -74,7 +74,7 @@ if __name__ == "__main__":
     ###########################################################################
     # Client
     client = FixstarsClient()
-    client.token = "AE/EZTrdrefUVEMTO67PvovvQVDNxbQrIkK"
+    client.token = "AE/gd0y09RhHp0H0EcefLvtxYhbwl7Nk0US"
     # client.parameters.timeout = timedelta(milliseconds=1000)  # ディフォルトタイムアウトは 10000 ms
 
     # Solver
@@ -94,7 +94,7 @@ if __name__ == "__main__":
     values = x.evaluate(result.best.values)
     energy = solution.objective
     print(f"Energy: {energy}")
-
+    
     from QBMC_Verify import verify_qbmc_constraints
     
     report = verify_qbmc_constraints(values, bs=bs, tol=1e-6)
